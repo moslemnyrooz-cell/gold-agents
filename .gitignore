@@ -1,0 +1,8 @@
+config.yaml
+reports/
+__pycache__/
+.pytest_cache/
+.venv/
+anthropic_key.txt
+config.yaml.bak*
+*.tgz

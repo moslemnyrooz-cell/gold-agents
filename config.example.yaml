@@ -1,0 +1,119 @@
+# انسخ هذا الملف باسم config.yaml وعدّل القيم. لا تشارك config.yaml مع أحد (فيه مفاتيحك).
+
+data:
+  source: twelvedata          # twelvedata | mt5 | csv
+  symbol: XAU/USD             # لـ Twelve Data
+  twelvedata_api_key: PUT_YOUR_TWELVEDATA_KEY   # مجاني من twelvedata.com
+  mt5_symbol: XAUUSD          # اسم الرمز عند وسيطك (قد يكون XAUUSDm أو GOLD)
+  mt5_server_utc_offset: auto # فرق ساعة سيرفر MT5 عن UTC — auto يحسبه تلقائيًا
+  bars: {entry: 1500, trend: 500, h4: 500, d1: 250}
+  csv:                        # للاختبار بدون إنترنت
+    H1: sample_data/xauusd_H1_baghdad.csv     # أي فريم غير موجود هنا يُبنى من فريم الدخول
+    D1: sample_data/xauusd_D1.csv
+
+timeframes:
+  entry: M15                  # فريم الدخول (سكالب/خلال اليوم: M15)
+  trend: H1                   # فريم الاتجاه (H1 أو H4)
+  trend_delta: 1h             # طول شمعة فريم الاتجاه (1h لـ H1 ، 4h لـ H4)
+
+strategies:
+  - key: ict_liquidity
+    params:                   # كل القيم اختيارية — الافتراضي في strategies/ict_liquidity.py
+      disp_body_atr: 1.0      # قوة شمعة التأكيد (أكبر = أشد)
+      sweep_max_excess_atr: 0.8
+      entry_mode: ce          # ce = منتصف الفجوة/الأوردر بلوك ، edge = الحافة
+
+risk:
+  balance: 1000               # رصيد حسابك بالدولار
+  risk_pct: 1                 # نسبة المخاطرة لكل صفقة (1-2% كحد أقصى)
+  contract_size: 100          # من مواصفات الرمز عند وسيطك (عادة 100 أونصة)
+  lot_step: 0.01
+  min_lot: 0.01
+  min_rr: 1.5                 # أقل عائد إلى مخاطرة مقبول
+  min_tp_rr: 1.0              # أي هدف أقرب من 1:1 يُتجاهل
+  assumed_spread: 0.3         # إذا لم تستخدم MT5
+  max_spread: 0.6
+  news_blackout_min: 30
+  max_trades_per_day: 2
+
+news:
+  enabled: true
+  currencies: [USD]
+  lookahead_hours: 24
+  keywords: [gold, xau, fed, fomc, powell, inflation, cpi, pce, payrolls, nfp, jobs, yields, treasury,
+             dollar, dxy, rate, tariff, war, geopolit, central bank]
+  rss_feeds:                  # يمكنك إضافة/حذف مصادر
+    - https://www.fxstreet.com/rss/news
+    - https://www.investing.com/rss/news_11.xml
+    - https://www.kitco.com/rss/news.xml
+    - https://feeds.marketwatch.com/marketwatch/marketpulse/
+
+llm:
+  enabled: true
+  anthropic_api_key: PUT_YOUR_ANTHROPIC_KEY      # اختياري — بدونه يعمل التقرير الحسابي فقط
+  model: claude-haiku-5-5
+  daily_plan: false           # true = خطة اليوم بالذكاء الاصطناعي كل صباح (يحتاج المفتاح فوق)
+  plan_hour: 9                # ساعة الإرسال بتوقيت بغداد (قبل افتتاح لندن 14:00)
+  plan_hours: [2, 9]          # خطة الليل أول ما يفتح السوق + تحديث نهائي قبل لندن
+  plan_model: claude-haiku-5-5     # أرخص بكثير ويكفي للخلاصة. claude-sonnet-5-5 = أدق وأغلى
+  news_watch: true            # حارس الأخبار: تنبيه فوري عند خبر مفاجئ قوي
+  news_every_min: 60
+  news_max_alerts: 4          # أقصى عدد تنبيهات باليوم
+  news_model: claude-haiku-5-5
+  evening_report: true        # تقرير المساء
+  evening_hour: 23
+  weekly_coach: true          # المدرب الأسبوعي (يقترح فقط، لا يغيّر شي)
+  coach_weekday: 5            # 5 = السبت
+  coach_hour: 12
+  weekly_research: true       # باحث الاستراتيجية (باك تست بعدة إعدادات، يقترح فقط)
+  research_weekday: 5
+  research_hour: 14
+  vision: true                # Claude يشوف صورة الشارت بكل رسالة تنرسل
+  chat_bot: true              # أوامر /plan و /status بالتلكرام (مجانية)
+  chat_questions: false       # true = الأعضاء يسألون وClaude يجاوب (يصرف توكنز)
+  chat_daily_limit: 15        # أقصى عدد أسئلة لكل شخص باليوم
+  chat_model: claude-sonnet-5-5
+
+telegram:
+  bot_token: PUT_YOUR_BOT_TOKEN
+  chat_id: PUT_YOUR_CHAT_ID
+  send_mode: changes
+  style: simple               # simple = رسالة قصيرة ومبسطة ، full = كل التفاصيل والخطوات السبع          # changes = فقط عند جديد/بداية جلسة ، always = كل دورة
+
+executor:                     # إيجنت التنفيذ (ديمو فقط) — يعمل على ويندوز مع MT5: start_executor.bat
+  max_trades_per_day: 2
+  pending_minutes: 240        # الأمر المعلّق يُلغى إذا لم يصل السعر خلال 4 ساعات
+
+schedule:
+  every_minutes: 15           # يحلل بعد إغلاق كل شمعة M15
+  only_killzones: false       # true = لا يحلل إلا خلال CBDR/آسيا/لندن/نيويورك
+
+webhook:
+  host: 0.0.0.0
+  port: 8000
+  secret: CHANGE_ME_TO_A_LONG_RANDOM_TEXT      # نفس النص تضعه في رسالة تنبيه TradingView
+
+dashboard:                    # لوحة النتائج — صفحة ويب: http://IP:PORT/TOKEN/
+  enabled: true
+  port: 8080
+  token: PUT_A_LONG_RANDOM_SECRET   # الرابط السري (12 حرف أو أكثر)
+
+# قمم وقيعان الجلسات + تنبيه السحب + قاعدتي Judas Swing وتفاعل OB/FVG (بتوقيت بغداد)
+session_watch:
+  enabled: true
+  alerts: true
+  sessions:
+    cbdr: ["02:00", "08:00"]
+    asia: ["09:00", "12:00"]
+    london: ["14:00", "17:00"]
+    ny: ["17:00", "19:00"]
+  judas_hours: 2              # «بداية لندن» = أول ساعتين
+  max_alerts_per_day: 14
+
+live_watch:                   # تنبيه لحظي قبل وأثناء لمس المستويات (بدون انتظار إغلاق الشمعة)
+  enabled: true
+  slow_sec: 240               # السعر بعيد عن المستويات → فحص كل 4 دقايق
+  fast_sec: 60                # السعر قريب من مستوى → كل دقيقة (حسب ميزانية اليوم)
+  hours: ["00:00", "24:00"]   # 24 ساعة
+  near_atr: 0.5               # «اقتراب» = نصف ATR فريم 15 دقيقة
+  max_alerts_per_day: 24
