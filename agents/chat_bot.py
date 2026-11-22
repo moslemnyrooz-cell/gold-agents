@@ -34,6 +34,9 @@ UNKNOWN = REPORTS / "unknown_users.json"
 STATUS_USAGE = REPORTS / "status_usage.json"
 STATUS_LOCK = threading.Lock()
 
+KB = json.loads('{"keyboard": [[{"text": "\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646"}], [{"text": "\\u0627\\u0644\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0635\\u0627\\u0645\\u062a"}], [{"text": "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c"}, {"text": "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635"}], [{"text": "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645"}]], "resize_keyboard": true, "is_persistent": true}')
+BTN = json.loads('{"\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646": "/status", "\\u0627\\u0644\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0635\\u0627\\u0645\\u062a": "/score", "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c": "/stats", "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635": "/setups", "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645": "/plan"}')
+
 HELP = """بوت تحليل الذهب
 
 الأوامر:
@@ -100,6 +103,7 @@ class ChatBot:
     def reply(self, cid: str, text: str, img: str | None = None) -> None:
         c = copy.deepcopy(self.cfg)
         c["telegram"]["chat_id"] = cid
+        c["telegram"]["force"]=True
         telegram_send(c, text, img)
 
     def setup(self) -> None:
@@ -256,9 +260,10 @@ class ChatBot:
             return
         if not text:
             return
+        text = BTN.get(text, text)
         cmd = text.split()[0].split("@")[0].lower()
         if cmd in ("/start", "/help"):
-            self.reply(cid, HELP)
+            self._api("sendMessage", chat_id=cid, text=HELP, reply_markup=json.dumps(KB))
         elif cmd == "/status":
             self.reply(cid, *self.status(cid))
         elif cmd == "/stats":

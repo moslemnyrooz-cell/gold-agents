@@ -17,6 +17,8 @@ import requests
 def telegram_send(cfg: dict, text: str, image_path: str | None = None) -> bool:
     tg = cfg.get("telegram", {})
     token, chat = tg.get("bot_token"), tg.get("chat_id")
+    if tg.get("auto_send") is False and not tg.get("force"):
+        return False
     if not token or not chat or str(token).startswith("PUT_"):
         return False
     base = f"https://api.telegram.org/bot{str(token).strip()}"
