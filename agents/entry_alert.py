@@ -143,6 +143,7 @@ def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) 
     sent = list(st.get("sent", []))
     seen = set(sent)
     msgs: list = []
+    entries: list = []
     for name in ("asia", "score", "breakout"):
         for op in _opens(_log(name)):
             key = f"entry|{name}|{op.get('t')}"
@@ -151,6 +152,7 @@ def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) 
             seen.add(key)
             sent.append(key)
             msgs.append(_entry_msg(name, op, cfg))
+            entries.append((name, op))
     near = int(st.get("near", 0))
     if near < MAX_NEAR_PER_DAY:
         for name, side, lvl, px, unit in _near(_price(data)):
@@ -175,6 +177,14 @@ def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) 
         try:
             if telegram_send(out_cfg, m):
                 ok += 1
+        except Exception:
+            pass
+    for nm, eop in entries:
+        try:
+            from agents.market_context import verdict
+            vt = verdict(cfg, nm, eop)
+            if vt:
+                telegram_send(out_cfg, vt)
         except Exception:
             pass
     _save(st)
