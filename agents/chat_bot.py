@@ -34,8 +34,8 @@ UNKNOWN = REPORTS / "unknown_users.json"
 STATUS_USAGE = REPORTS / "status_usage.json"
 STATUS_LOCK = threading.Lock()
 
-KB = json.loads('{"keyboard": [[{"text": "\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646"}], [{"text": "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627"}, {"text": "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a"}, {"text": "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642"}], [{"text": "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c"}, {"text": "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635"}], [{"text": "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645"}]], "resize_keyboard": true, "is_persistent": true}')
-BTN = json.loads('{"\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646": "/status", "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627": "/asia", "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a": "/score", "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642": "/breakout", "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c": "/stats", "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635": "/setups", "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645": "/plan"}')
+KB = json.loads('{"keyboard": [[{"text": "\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646"}], [{"text": "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627"}, {"text": "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a"}, {"text": "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642"}], [{"text": "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c"}, {"text": "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635"}], [{"text": "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645"}, {"text": "\\u0633\\u064a\\u0627\\u0642 \\u0627\\u0644\\u0633\\u0648\\u0642"}]], "resize_keyboard": true, "is_persistent": true}')
+BTN = json.loads('{"\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646": "/status", "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627": "/asia", "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a": "/score", "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642": "/breakout", "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c": "/stats", "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635": "/setups", "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645": "/plan", "\\u0633\\u064a\\u0627\\u0642 \\u0627\\u0644\\u0633\\u0648\\u0642": "/context"}')
 
 HELP = """بوت تحليل الذهب
 
@@ -282,6 +282,10 @@ class ChatBot:
         elif cmd == "/breakout":
             from agents.breakout_log import summary_text as _t
             self.reply(cid, _t()[:3900])
+        elif cmd == "/context":
+            from agents.market_context import context_text
+            self.reply(cid, '⏳ جاري البحث')
+            self.reply(cid, context_text(self.cfg)[:3900])
         elif cmd == "/plan":
             day = pd.Timestamp.now(tz=BAGHDAD).strftime("%Y-%m-%d")
             self.reply(cid, _txt(REPORTS / "plans" / f"{day}.txt", 3800) or _txt(REPORTS / "plans" / f"{day}_night.txt", 3800)
