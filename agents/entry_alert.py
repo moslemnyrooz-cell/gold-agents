@@ -21,7 +21,7 @@ NEAR_PCT = 0.0015
 SCORE_NEAR = 6.0
 BUY_TH, SELL_TH = 65.0, 35.0
 MAX_NEAR_PER_DAY = 6
-KEEP = 80
+KEEP = 400
 
 
 def _load() -> dict:
@@ -151,8 +151,23 @@ def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) 
                 continue
             seen.add(key)
             sent.append(key)
-            msgs.append(_entry_msg(name, op, cfg))
+            _m = _entry_msg(name, op, cfg)
+            try:
+                from agents.close_alert import tag_line
+                _m += tag_line(data, op)
+            except Exception:
+                pass
+            msgs.append(_m)
             entries.append((name, op))
+    try:
+        from agents.close_alert import close_msgs
+        _cm, _ck = close_msgs(seen)
+        for _k in _ck:
+            seen.add(_k)
+            sent.append(_k)
+        msgs.extend(_cm)
+    except Exception:
+        pass
     near = int(st.get("near", 0))
     if near < MAX_NEAR_PER_DAY:
         for name, side, lvl, px, unit in _near(_price(data)):
