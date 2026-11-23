@@ -278,12 +278,6 @@ def run(cfg: dict, m1: pd.DataFrame | None, now: pd.Timestamp, m15: pd.DataFrame
     spread = float((cfg.get("risk") or {}).get("assumed_spread", 0.3))
     sent = []
     n = len(m5)
-    if send:
-        try:                    # السجل الصامت لنموذج ICT الحرفي: متابعة الأوامر على شموع 5 دقائق
-            from agents import ict_log
-            ict_log.update(m5, 5)
-        except Exception:
-            pass
     for k in range(max(1, n - c["poi_lookback"]), n):
         for poi in _poi(m5, k, levels, h4):
             key = f"{poi['side']}|{m5.index[k]:%Y-%m-%d %H:%M}"
@@ -300,12 +294,6 @@ def run(cfg: dict, m1: pd.DataFrame | None, now: pd.Timestamp, m15: pd.DataFrame
             if first:
                 continue
             s["zone"] = zone_of(poi, m5.index[k], m15)
-            if send:
-                try:            # نفس الفرصة بقواعد ICT الحرفية (سجل صامت، لا يرسل شيئاً)
-                    from agents import ict_log
-                    ict_log.consider(s, m5, levels)
-                except Exception:
-                    pass
 
             def log(sent_as: str, skip: str = "", bl=(), s=s, k=k):
                 if not send:

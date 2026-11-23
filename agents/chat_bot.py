@@ -34,8 +34,8 @@ UNKNOWN = REPORTS / "unknown_users.json"
 STATUS_USAGE = REPORTS / "status_usage.json"
 STATUS_LOCK = threading.Lock()
 
-KB = json.loads('{"keyboard": [[{"text": "\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646"}], [{"text": "\\u0627\\u0644\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0635\\u0627\\u0645\\u062a"}], [{"text": "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c"}, {"text": "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635"}], [{"text": "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645"}]], "resize_keyboard": true, "is_persistent": true}')
-BTN = json.loads('{"\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646": "/status", "\\u0627\\u0644\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0635\\u0627\\u0645\\u062a": "/score", "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c": "/stats", "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635": "/setups", "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645": "/plan"}')
+KB = json.loads('{"keyboard": [[{"text": "\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646"}], [{"text": "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627"}, {"text": "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a"}, {"text": "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642"}], [{"text": "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c"}, {"text": "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635"}], [{"text": "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645"}]], "resize_keyboard": true, "is_persistent": true}')
+BTN = json.loads('{"\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646": "/status", "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627": "/asia", "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a": "/score", "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642": "/breakout", "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c": "/stats", "\\u0633\\u062c\\u0644 \\u0627\\u0644\\u0641\\u0631\\u0635": "/setups", "\\u062e\\u0637\\u0629 \\u0627\\u0644\\u064a\\u0648\\u0645": "/plan"}')
 
 HELP = """بوت تحليل الذهب
 
@@ -43,9 +43,10 @@ HELP = """بوت تحليل الذهب
 /status — تحليل جديد لحظة الطلب
 /plan — خطة اليوم
 /stats — نتائج توصيات البوت (آخر 7 أيام)
-/patterns — النماذج اللي اكتشفها البوت من تاريخ الذهب ونسب نجاحها
 /setups — سجل الفرص: كل فرصة شافها البوت، قوة منطقتها، وشنو صار بعدها
-/score — السجل الصامت (أربع تجارب بدون تنبيهات): نتيجة المؤشرات، اختراق 55 ساعة، نموذج ICT الحرفي، وكسر نطاق آسيا
+/asia — سجل نطاق آسيا الصامت
+/score — سجل المؤشرات الصامت
+/breakout — سجل الاختراق الصامت
 /help — هذه الرسالة
 
 التحليل آلي وليس نصيحة مالية، والقرار لك."""
@@ -269,19 +270,18 @@ class ChatBot:
         elif cmd == "/stats":
             from agents.outcomes import stats_text
             self.reply(cid, stats_text(7))
-        elif cmd == "/patterns":
-            from agents.pattern_miner import summary_text
-            self.reply(cid, summary_text()[:3800])
         elif cmd == "/setups":
             from agents.setup_log import summary_text as setups_text
             self.reply(cid, setups_text(30)[:3800])
+        elif cmd == "/asia":
+            from agents.asia_log import summary_text as _t
+            self.reply(cid, _t()[:3900])
         elif cmd == "/score":
-            from agents.breakout_log import summary_text as breakout_text
-            from agents.score_log import summary_text as score_text
-            from agents.ict_log import summary_text as ict_text
-            from agents.asia_log import summary_text as asia_text
-            self.reply(cid, (score_text() + "\n\n———\n\n" + breakout_text())[:3900])
-            self.reply(cid, (ict_text() + "\n\n———\n\n" + asia_text())[:3900])
+            from agents.score_log import summary_text as _t
+            self.reply(cid, _t()[:3900])
+        elif cmd == "/breakout":
+            from agents.breakout_log import summary_text as _t
+            self.reply(cid, _t()[:3900])
         elif cmd == "/plan":
             day = pd.Timestamp.now(tz=BAGHDAD).strftime("%Y-%m-%d")
             self.reply(cid, _txt(REPORTS / "plans" / f"{day}.txt", 3800) or _txt(REPORTS / "plans" / f"{day}_night.txt", 3800)

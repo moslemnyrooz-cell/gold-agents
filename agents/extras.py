@@ -356,6 +356,8 @@ def weekly_research(cfg: dict, now: pd.Timestamp, force: bool = False) -> str:
 
 
 # ------------------------------------------------------------------ نقطة الربط مع run.py
+SKIP = {"ictlog", "patterns", "mine"}
+
 def after_run(cfg: dict, out: dict, now: pd.Timestamp) -> list[str]:
     """تُستدعى بعد كل تحليل (السوق مفتوح). كل جزء مستقل: خطأ واحد لا يوقف الباقي."""
     log = []
@@ -386,6 +388,8 @@ def after_run(cfg: dict, out: dict, now: pd.Timestamp) -> list[str]:
                      ("news", lambda: news_watch(cfg, now, (out.get("news") or {}).get("headlines"))),
                      ("evening", lambda: evening_report(cfg, now, (out.get("data") or {}).get("entry"))),
                      ("dashboard", lambda: str(__import__("agents.dashboard", fromlist=["build"]).build(cfg)))):
+        if name in SKIP:
+            continue
         try:
             log.append(f"{name}: {fn()}")
         except Exception as ex:
@@ -401,6 +405,8 @@ def when_closed(cfg: dict, now: pd.Timestamp) -> list[str]:
                      ("zones", lambda c, n: __import__("agents.zone_study", fromlist=["weekly"]).weekly(c, n)),
                      ("stats", lambda c, n: __import__("agents.outcomes", fromlist=["weekly"]).weekly(c, n)),
                      ("dashboard", lambda c, n: str(__import__("agents.dashboard", fromlist=["build"]).build(c)))):
+        if name in SKIP:
+            continue
         try:
             out.append(f"{name}: {fn(cfg, now)}")
         except Exception as ex:
