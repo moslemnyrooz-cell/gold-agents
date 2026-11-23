@@ -362,6 +362,7 @@ def after_run(cfg: dict, out: dict, now: pd.Timestamp) -> list[str]:
     """تُستدعى بعد كل تحليل (السوق مفتوح). كل جزء مستقل: خطأ واحد لا يوقف الباقي."""
     log = []
     for name, fn in (("journal", lambda: f"{journal_update(out)} setups"),
+                        ("alerts", lambda: __import__("agents.entry_alert", fromlist=["check"]).check(cfg, out.get("data") or {}, now)),
                      ("sessions", lambda: __import__("agents.session_watch", fromlist=["run"]).run(
                          cfg, (out.get("data") or {}).get("entry"), now)),
                      ("breaker", lambda: __import__("agents.breaker", fromlist=["run"]).run(

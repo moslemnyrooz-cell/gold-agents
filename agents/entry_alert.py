@@ -1,0 +1,181 @@
+"""توصيات مباشرة من أنظمة: نطاق آسيا، المؤشرات، الاختراق."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from core.notify import telegram_send
+from core.risk import lot_size
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORTS = ROOT / "reports"
+STATE = REPORTS / "entry_alert.json"
+BAGHDAD = "Asia/Baghdad"
+
+NAMES = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق"}
+SIDE_AR = {"buy": "شراء", "sell": "بيع"}
+
+NEAR_PCT = 0.0015
+SCORE_NEAR = 6.0
+BUY_TH, SELL_TH = 65.0, 35.0
+MAX_NEAR_PER_DAY = 6
+KEEP = 80
+
+
+def _load() -> dict:
+    try:
+        return json.loads(STATE.read_text("utf-8"))
+    except Exception:
+        return {}
+
+
+def _save(st: dict) -> None:
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1), "utf-8")
+
+
+def _log(name: str) -> dict:
+    try:
+        return json.loads((REPORTS / f"{name}_log.json").read_text("utf-8"))
+    except Exception:
+        return {}
+
+
+def _opens(d: dict) -> list:
+    op = d.get("open")
+    if isinstance(op, dict):
+        return [op]
+    if isinstance(op, list):
+        return [x for x in op if isinstance(x, dict)]
+    return []
+
+
+def _lot_line(cfg: dict, entry: float, sl: float) -> str:
+    r = cfg.get("risk", {}) or {}
+    res = lot_size(float(r.get("balance", 1000)), float(r.get("risk_pct", 1)),
+                   abs(entry - sl), float(r.get("contract_size", 100)),
+                   float(r.get("lot_step", 0.01)), float(r.get("min_lot", 0.01)))
+    line = f"اللوت: {res['lot']}  (مخاطرة {res['risk_amount']}$)"
+    if res.get("note"):
+        line += "\n⚠️ " + str(res["note"])
+    return line
+
+
+def _entry_msg(name: str, op: dict, cfg: dict) -> str:
+    side = str(op.get("side", ""))
+    entry, sl, tp = float(op["entry"]), float(op["sl"]), float(op["tp"])
+    rr = round(abs(tp - entry) / abs(entry - sl), 2) if entry != sl else 0.0
+    return "\n".join([
+        f"🔔 توصية دخول — {NAMES.get(name, name)}",
+        f"الاتجاه: {SIDE_AR.get(side, side)}",
+        f"الدخول: {entry}",
+        f"الوقف: {sl}",
+        f"الهدف: {tp}   (R:R = {rr})",
+        _lot_line(cfg, entry, sl),
+        "",
+        "ديمو فقط — النظام تحت القياس.",
+    ])
+
+
+def _near_msg(name: str, side: str, level: float, price: float, unit: str) -> str:
+    if unit == "score":
+        body = f"المؤشر الآن: {level}   العتبة: {BUY_TH if side == 'buy' else SELL_TH}"
+    else:
+        body = (f"المستوى: {level}   السعر: {price}   "
+                f"الفرق: {round(abs(level - price), 2)}$")
+    return "\n".join([
+        f"⏳ اقتراب — {NAMES.get(name, name)}",
+        f"الاتجاه المتوقع: {SIDE_AR.get(side, side)}",
+        body,
+        "راقب فقط — لا تدخل قبل إشعار الدخول.",
+    ])
+
+
+def _price(data: dict) -> float | None:
+    try:
+        return round(float((data or {})["entry"]["close"].iloc[-1]), 2)
+    except Exception:
+        return None
+
+
+def _near(price: float | None) -> list:
+    out: list = []
+    b = _log("breakout")
+    if price and b and not _opens(b):
+        for lvl, side in ((b.get("hi"), "buy"), (b.get("lo"), "sell")):
+            try:
+                lvl = float(lvl)
+            except (TypeError, ValueError):
+                continue
+            if abs(lvl - price) <= price * NEAR_PCT:
+                out.append(("breakout", side, round(lvl, 2), price, "price"))
+    a = _log("asia")
+    pl = a.get("plan") or {}
+    if price and not _opens(a) and pl.get("status") == "no_break":
+        try:
+            lvl = float(pl.get("level"))
+        except (TypeError, ValueError):
+            lvl = None
+        if lvl and abs(lvl - price) <= price * NEAR_PCT:
+            out.append(("asia", str(pl.get("side", "")), round(lvl, 2), price, "price"))
+    s = _log("score")
+    if s and not _opens(s):
+        try:
+            sc = float(s.get("score"))
+        except (TypeError, ValueError):
+            sc = None
+        if sc is not None:
+            if BUY_TH - SCORE_NEAR <= sc < BUY_TH:
+                out.append(("score", "buy", round(sc, 1), sc, "score"))
+            elif SELL_TH < sc <= SELL_TH + SCORE_NEAR:
+                out.append(("score", "sell", round(sc, 1), sc, "score"))
+    return out
+
+
+def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) -> str:
+    now = now or pd.Timestamp.now(tz=BAGHDAD)
+    day = now.strftime("%Y-%m-%d")
+    st = _load()
+    if st.get("day") != day:
+        st = {"day": day, "near": 0, "sent": list(st.get("sent", []))[-KEEP:]}
+    sent = list(st.get("sent", []))
+    seen = set(sent)
+    msgs: list = []
+    for name in ("asia", "score", "breakout"):
+        for op in _opens(_log(name)):
+            key = f"entry|{name}|{op.get('t')}"
+            if key in seen or not all(k in op for k in ("entry", "sl", "tp")):
+                continue
+            seen.add(key)
+            sent.append(key)
+            msgs.append(_entry_msg(name, op, cfg))
+    near = int(st.get("near", 0))
+    if near < MAX_NEAR_PER_DAY:
+        for name, side, lvl, px, unit in _near(_price(data)):
+            key = f"near|{name}|{day}|{side}|{lvl}"
+            if key in seen:
+                continue
+            seen.add(key)
+            sent.append(key)
+            near += 1
+            msgs.append(_near_msg(name, side, lvl, px, unit))
+            if near >= MAX_NEAR_PER_DAY:
+                break
+    st["day"], st["near"], st["sent"] = day, near, sent[-KEEP:]
+    if not msgs:
+        _save(st)
+        return "no alerts"
+    tg = dict(cfg.get("telegram") or {})
+    tg["force"] = True
+    out_cfg = {**cfg, "telegram": tg}
+    ok = 0
+    for m in msgs:
+        try:
+            if telegram_send(out_cfg, m):
+                ok += 1
+        except Exception:
+            pass
+    _save(st)
+    return f"sent {ok}/{len(msgs)}"
