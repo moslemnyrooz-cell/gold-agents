@@ -17,7 +17,7 @@ VLOG = REPORTS / "verdicts.json"
 API = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-opus-5-5"
 TTL = 1200
-MAX_TOKENS = 4000
+MAX_TOKENS = 10000
 TOOLS = [{"type": "web_search_20250305", "name": "web_search", "max_uses": 2}]
 
 SYSTEM = """You are a gold (XAU/USD) analyst for the gold-agents bot. You give a SECOND OPINION only. You never invent entries and never recompute the bot's numbers - treat them as authoritative.
@@ -106,7 +106,7 @@ def _ask(cfg: dict, user: str) -> str:
             "messages": [{"role": "user", "content": user}], "tools": TOOLS}
     try:
         code, data = _post(key, body)
-        if code != 200:
+        if code != 200 or not _text(data):
             body.pop("tools", None)
             code, data = _post(key, body)
         if code != 200:
@@ -126,7 +126,7 @@ def context_text(cfg: dict, force: bool = False) -> str:
             pass
     txt = _ask(cfg, "لا توجد صفقة. أعطني سياق السوق.\n\n" + _snapshot())
     if not txt:
-        return "تعذر الاتصال بـ Claude."
+        return "⏳ Claude مشغول حالياً — جرّب بعد دقيقة."
     try:
         CACHE.parent.mkdir(parents=True, exist_ok=True)
         CACHE.write_text(json.dumps({"at": time.time(), "text": txt},
