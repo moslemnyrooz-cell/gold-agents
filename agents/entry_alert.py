@@ -87,10 +87,6 @@ def _entry_msg(name: str, op: dict, cfg: dict) -> str:
         tp = float(op["tp"])
         rr = round(abs(tp - entry) / d, 2) if d else 0.0
         head.append(f"الهدف: {tp}   (R:R = {rr})")
-    lot = _lot_line(cfg, entry, sl)
-    head.append(lot)
-    if stages.staged(op) and any(f"اللوت: {x} " in lot for x in ("0.01", "0.02")):
-        head.append("ℹ️ لوت أصغر من 0.03 ما ينقسم على 3 مراحل — أغلقه كله عند هدف 1.")
     if name == "breakout":
         head.append("🔍 نظام قيد المراجعة — اختباره التاريخي سلبي حتى الآن.")
     return "\n".join(head + ["", "ديمو فقط — النظام تحت القياس."])
