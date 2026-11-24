@@ -22,6 +22,7 @@ import pandas as pd
 
 from agents.score_backtest import BUY, K_ATR, SELL, SPREAD, atr, components
 from core.sessions import BAGHDAD
+from core import stages
 from core.timefmt import hm as _hm
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -92,15 +93,23 @@ def _track(st: dict, m15: pd.DataFrame) -> str:
     for t, o, h, l, c in zip(bars.index, bars.open.values, bars.high.values, bars.low.values, bars.close.values):
         op["bars"] += 1
         op["checked"] = (t + pd.Timedelta(minutes=15)).strftime(FMT)
-        hit_sl = (l <= op["sl"]) if side > 0 else (h >= op["sl"])
-        hit_tp = (h >= op["tp"]) if side > 0 else (l <= op["tp"])
-        res = "loss" if hit_sl else ("win" if hit_tp else ("timeout" if op["bars"] >= MAX_BARS else None))  # الاثنين بنفس الشمعة = خسارة
+        R = None
+        if stages.staged(op):
+            res, R = stages.step(op, float(h), float(l), float(c), op["checked"], op["bars"] >= MAX_BARS)
+        else:
+            hit_sl = (l <= op["sl"]) if side > 0 else (h >= op["sl"])
+            hit_tp = (h >= op["tp"]) if side > 0 else (l <= op["tp"])
+            res = "loss" if hit_sl else ("win" if hit_tp else ("timeout" if op["bars"] >= MAX_BARS else None))  # الاثنين بنفس الشمعة = خسارة
         if res:
-            d = abs(op["entry"] - op["sl"])
-            R = -1.0 if res == "loss" else (2.0 if res == "win" else side * (float(c) - op["entry"]) / d)
-            st.setdefault("trades", []).append({**{k: op[k] for k in ("t", "side", "entry", "sl", "tp", "score", "atr")},
-                                                "exit_t": (t + pd.Timedelta(minutes=15)).strftime(FMT), "result": res,
-                                                "R": round(R - SPREAD / d, 2)})
+            d = op["d0"] if "d0" in op else abs(op["entry"] - op["sl"])
+            if R is None:
+                R = -1.0 if res == "loss" else (2.0 if res == "win" else side * (float(c) - op["entry"]) / d)
+            rec = {**{k: op[k] for k in ("t", "side", "entry", "sl", "tp", "score", "atr")},
+                   "exit_t": (t + pd.Timedelta(minutes=15)).strftime(FMT), "result": res,
+                   "R": round(R - SPREAD / d, 2)}
+            if "d0" in op:
+                rec.update(stages.record(op))
+            st.setdefault("trades", []).append(rec)
             st["open"] = None
             return f", trade closed {res}"
     return ""

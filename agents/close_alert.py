@@ -56,6 +56,42 @@ def _verdict_of(t, name: str = "") -> str | None:
     return None
 
 
+def _opens(d: dict) -> list:
+    op = (d or {}).get("open")
+    if isinstance(op, dict):
+        return [op]
+    return [x for x in op if isinstance(x, dict)] if isinstance(op, list) else []
+
+
+def leg_msgs(seen) -> tuple:
+    """إشعار لكل هدف مرحلي تحقق بصفقة بعدها مفتوحة."""
+    msgs, keys = [], []
+    for name in ("asia", "score", "breakout"):
+        for op in _opens(_log(name)):
+            for lg in (op.get("legs") or []):
+                k = "leg|%s|%s|%s" % (name, op.get("t"), lg.get("n"))
+                if k in seen:
+                    continue
+                keys.append(k)
+                n = int(lg.get("n", 0))
+                todo = ("أغلق 50%% وانقل الوقف إلى سعر الدخول %s" % op.get("entry") if n == 1 else
+                        "أغلق 30%% — والباقي 20%% بوقف متحرك يبعد %s$ عن أفضل سعر (الوقف الآن %s)"
+                        % (op.get("d0"), op.get("sl")))
+                msgs.append("\n".join(["🎯 تحقق هدف %d — %s" % (n, NAMES.get(name, name)),
+                                        "%s من %s  →  %s" % (SIDE.get(str(op.get("side")), ""),
+                                                             op.get("entry"), lg.get("px")),
+                                        todo]))
+    return msgs, keys
+
+
+def _how(tr: dict) -> str:
+    n = len(tr.get("legs") or [])
+    tail = {"sl": "ضرب الوقف قبل أي هدف", "be": "الباقي خرج على سعر الدخول",
+            "trail": "الباقي خرج بالوقف المتحرك عند %s" % tr.get("sl_exit"),
+            "timeout": "الباقي أُغلق بانتهاء المهلة"}.get(str(tr.get("how")), "")
+    return "المراحل: " + " · ".join(["هدف %d ✅" % (i + 1) for i in range(n)] + [tail])
+
+
 def keys_now() -> list:
     """كل مفاتيح الصفقات المغلقة الموجودة الآن - للتهيئة الأولى."""
     out = []
@@ -67,7 +103,7 @@ def keys_now() -> list:
 
 def close_msgs(seen) -> tuple:
     """رسائل الصفقات المغلقة الي ما انرسلت بعد، مع مفاتيحها."""
-    msgs, keys = [], []
+    msgs, keys = leg_msgs(seen)
     for name in ("asia", "score", "breakout"):
         for tr in (_log(name).get("trades") or []):
             k = "close|%s|%s" % (name, tr.get("t"))
@@ -81,6 +117,8 @@ def close_msgs(seen) -> tuple:
                      "المحصلة: %s R" % tr.get("R"),
                      "فُتحت %s" % tr.get("t"),
                      "أُغلقت %s" % tr.get("exit_t")]
+            if tr.get("exit") == "staged":
+                lines.insert(2, _how(tr))
             v = _verdict_of(tr.get("t"), name)
             if v:
                 lines.append("حكم Claude قبل الدخول: %s" % v)

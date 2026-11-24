@@ -67,19 +67,33 @@ def _lot_line(cfg: dict, entry: float, sl: float) -> str:
 
 
 def _entry_msg(name: str, op: dict, cfg: dict) -> str:
+    from core import stages
     side = str(op.get("side", ""))
-    entry, sl, tp = float(op["entry"]), float(op["sl"]), float(op["tp"])
-    rr = round(abs(tp - entry) / abs(entry - sl), 2) if entry != sl else 0.0
-    return "\n".join([
+    entry, sl, d, _ = stages.base(op)
+    head = [
         f"🔔 توصية دخول — {NAMES.get(name, name)}",
         f"الاتجاه: {SIDE_AR.get(side, side)}",
         f"الدخول: {entry}",
         f"الوقف: {sl}",
-        f"الهدف: {tp}   (R:R = {rr})",
-        _lot_line(cfg, entry, sl),
-        "",
-        "ديمو فقط — النظام تحت القياس.",
-    ])
+    ]
+    if stages.staged(op):
+        t1, t2 = stages.targets(op)
+        head += [
+            f"🎯 هدف 1: {t1} — أغلق 50% وانقل الوقف إلى الدخول",
+            f"🎯 هدف 2: {t2} — أغلق 30%",
+            f"🎯 الباقي 20%: وقف متحرك يبعد {round(stages.TRAIL * d, 2)}$ عن أفضل سعر",
+        ]
+    else:
+        tp = float(op["tp"])
+        rr = round(abs(tp - entry) / d, 2) if d else 0.0
+        head.append(f"الهدف: {tp}   (R:R = {rr})")
+    lot = _lot_line(cfg, entry, sl)
+    head.append(lot)
+    if stages.staged(op) and any(f"اللوت: {x} " in lot for x in ("0.01", "0.02")):
+        head.append("ℹ️ لوت أصغر من 0.03 ما ينقسم على 3 مراحل — أغلقه كله عند هدف 1.")
+    if name == "breakout":
+        head.append("🔍 نظام قيد المراجعة — اختباره التاريخي سلبي حتى الآن.")
+    return "\n".join(head + ["", "ديمو فقط — النظام تحت القياس."])
 
 
 def _near_msg(name: str, side: str, level: float, price: float, unit: str) -> str:

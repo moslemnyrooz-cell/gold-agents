@@ -23,12 +23,13 @@ import pandas as pd
 from agents.score_backtest import SPREAD
 from core.daily_bias import _tday
 from core.sessions import BAGHDAD, NEW_YORK
+from core import stages
 from core.timefmt import hm as _hm
 
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "reports" / "asia_log.json"
 FMT = "%Y-%m-%d %H:%M"
-K_SL, RR = 0.6, 1.5
+K_SL, RR = 0.6, 1.5       # RR للصفقات القديمة فقط؛ الجديدة خروج مرحلي (core/stages.py)
 MAX_BARS = 667            # 2000 شمعة 5 دقائق في الفحص = 667 شمعة 15 دقيقة تقريباً
 ASIA_H, WIN = 19, (2, 11)  # ساعات نيويورك
 MIN_ASIA = 10             # أقل عدد شموع 15 دقيقة لنطاق آسيا (ساعتان ونصف مثل الفحص)
@@ -73,13 +74,18 @@ def daily_context(d1: pd.DataFrame | None, day: pd.Timestamp) -> dict | None:
     return {"atr": atr, "mid": mid, "close": c, "side": "buy" if c > mid else "sell"}
 
 
-def _close(st: dict, op: dict, t: pd.Timestamp, res: str, c: float) -> None:
+def _close(st: dict, op: dict, t: pd.Timestamp, res: str, c: float, R: float | None = None) -> None:
     side = 1 if op["side"] == "buy" else -1
-    d = abs(op["entry"] - op["sl"])
-    R = -1.0 if res == "loss" else (RR if res == "win" else side * (float(c) - op["entry"]) / d)
-    st.setdefault("trades", []).append({**{k: op[k] for k in ("t", "day", "side", "entry", "sl", "tp", "atr")},
-                                        "exit_t": (t + pd.Timedelta(minutes=15)).strftime(FMT), "result": res,
-                                        "R": round(R - SPREAD / d, 2)})
+    new = stages.staged(op)
+    d = stages.arm(op)["d0"] if new else abs(op["entry"] - op["sl"])
+    if R is None:
+        R = -1.0 if res == "loss" else (RR if res == "win" else side * (float(c) - op["entry"]) / d)
+    rec = {**{k: op[k] for k in ("t", "day", "side", "entry", "sl", "tp", "atr")},
+           "exit_t": (t + pd.Timedelta(minutes=15)).strftime(FMT), "result": res,
+           "R": round(R - SPREAD / d, 2)}
+    if new:
+        rec.update(stages.record(op))
+    st.setdefault("trades", []).append(rec)
 
 
 def _track(st: dict, m15: pd.DataFrame) -> str:
@@ -92,11 +98,15 @@ def _track(st: dict, m15: pd.DataFrame) -> str:
         for t, h, l, c in zip(bars.index, bars.high.values, bars.low.values, bars.close.values):
             op["bars"] += 1
             op["checked"] = (t + pd.Timedelta(minutes=15)).strftime(FMT)
-            hit_sl = (l <= op["sl"]) if side > 0 else (h >= op["sl"])
-            hit_tp = (h >= op["tp"]) if side > 0 else (l <= op["tp"])
-            res = "loss" if hit_sl else ("win" if hit_tp else ("timeout" if op["bars"] >= MAX_BARS else None))  # الاثنين بنفس الشمعة = خسارة
+            R = None
+            if stages.staged(op):
+                res, R = stages.step(op, float(h), float(l), float(c), op["checked"], op["bars"] >= MAX_BARS)
+            else:
+                hit_sl = (l <= op["sl"]) if side > 0 else (h >= op["sl"])
+                hit_tp = (h >= op["tp"]) if side > 0 else (l <= op["tp"])
+                res = "loss" if hit_sl else ("win" if hit_tp else ("timeout" if op["bars"] >= MAX_BARS else None))  # الاثنين بنفس الشمعة = خسارة
             if res:
-                _close(st, op, t, res, c)
+                _close(st, op, t, res, c, R)
                 note += f", trade closed {res}"
                 done = True
                 break
