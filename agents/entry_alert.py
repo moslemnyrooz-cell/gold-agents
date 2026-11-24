@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -33,7 +34,9 @@ def _load() -> dict:
 
 def _save(st: dict) -> None:
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1), "utf-8")
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st, ensure_ascii=False, indent=1), "utf-8")
+    os.replace(tmp, STATE)
 
 
 def _log(name: str) -> dict:
@@ -155,6 +158,8 @@ def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) 
             try:
                 from agents.close_alert import tag_line
                 _m += tag_line(data, op)
+                from core.openlock import exposure_line
+                _m += exposure_line(cfg, name)
             except Exception:
                 pass
             msgs.append(_m)

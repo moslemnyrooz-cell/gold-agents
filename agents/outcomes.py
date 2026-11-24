@@ -104,12 +104,12 @@ def update(df: pd.DataFrame | None, cfg: dict | None = None) -> str:
                     else:
                         status = "invalid"
                     break
-                if (sell and l[k] <= tp) or (not sell and h[k] >= tp):
-                    status = "missed"
-                    break
                 if (sell and h[k] >= e) or (not sell and l[k] <= e):
                     status = "open"
                     rec["entered"] = f"{df.index[k]:%Y-%m-%d %H:%M}"
+                elif (sell and l[k] <= tp) or (not sell and h[k] >= tp):
+                    status = "missed"
+                    break
                 elif n + 1 >= EXPIRE_BARS:
                     status = "expired"
                     break
