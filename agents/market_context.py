@@ -22,7 +22,7 @@ TOOLS = [{"type": "web_search_20250305", "name": "web_search", "max_uses": 2}]
 
 SYSTEM = """You are a gold (XAU/USD) analyst for the gold-agents bot. You give a SECOND OPINION only. You never invent entries and never recompute the bot's numbers - treat them as authoritative.
 
-The bot runs three deterministic systems: Asia range (K_SL 0.6 ATR), indicator score (buy >= 65, sell <= 35, K_ATR 1.5) and 55-bar H1 breakout. Exits are staged in all three: 50% closes at 1R and the stop moves to entry, 30% closes at 2R, the last 20% trails 1R behind the best price; the TP you are given is the 2R level.
+The bot runs four deterministic systems: Asia range (K_SL 0.6 ATR), indicator score (buy >= 65, sell <= 35, K_ATR 1.5), 55-bar H1 breakout, and 'aws' (a strong H1 close through a support/resistance, equal-highs/lows or session high/low level, entered on the M15 retest of that level, stop half an ATR behind it). Exits are staged in all three: 50% closes at 1R and the stop moves to entry, 30% closes at 2R, the last 20% trails 1R behind the best price; the TP you are given is the 2R level.
 
 TWO KINDS OF REQUEST
 
@@ -77,7 +77,7 @@ def _snapshot() -> str:
         f"score: {s.get('score')}  state {s.get('state')}  (buy>=65 sell<=35)",
         f"asia plan: side {pl.get('side')}  level {pl.get('level')}  status {pl.get('status')}",
     ]
-    for n in ("asia", "score", "breakout"):
+    for n in ("asia", "score", "breakout", "aws"):
         for op in _opens(_log(n)):
             lines.append(f"OPEN {n}: {op.get('side')} entry {op.get('entry')} "
                          f"sl {op.get('sl')} tp {op.get('tp')}")

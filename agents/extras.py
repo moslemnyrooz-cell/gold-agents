@@ -362,7 +362,6 @@ def after_run(cfg: dict, out: dict, now: pd.Timestamp) -> list[str]:
     """تُستدعى بعد كل تحليل (السوق مفتوح). كل جزء مستقل: خطأ واحد لا يوقف الباقي."""
     log = []
     for name, fn in (("journal", lambda: f"{journal_update(out)} setups"),
-                        ("alerts", lambda: __import__("agents.entry_alert", fromlist=["check"]).check(cfg, out.get("data") or {}, now)),
                      ("sessions", lambda: __import__("agents.session_watch", fromlist=["run"]).run(
                          cfg, (out.get("data") or {}).get("entry"), now)),
                      ("breaker", lambda: __import__("agents.breaker", fromlist=["run"]).run(
@@ -381,6 +380,10 @@ def after_run(cfg: dict, out: dict, now: pd.Timestamp) -> list[str]:
                          (out.get("data") or {}).get("entry"), 15, 45)),
                      ("asia", lambda: __import__("agents.asia_log", fromlist=["update"]).update(
                          out.get("data") or {}, now)),
+                     ("aws", lambda: __import__("agents.aws_log", fromlist=["update"]).update(
+                         out.get("data") or {}, now)),
+                     ("alerts", lambda: __import__("agents.entry_alert", fromlist=["check"]).check(
+                         cfg, out.get("data") or {}, now)),
                      ("live", lambda: __import__("agents.live_watch", fromlist=["build"]).build(cfg, out, now)),
                      ("bias", lambda: __import__("core.daily_bias", fromlist=["alert"]).alert(
                          cfg, out.get("data") or {}, now)),

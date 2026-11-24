@@ -9,7 +9,7 @@ REPORTS = ROOT / "reports"
 VLOG = REPORTS / "verdicts.json"
 LOOK = 200
 
-NAMES = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق"}
+NAMES = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق", "aws": "نظام أوس"}
 SIDE = {"buy": "شراء", "sell": "بيع"}
 RES = {"win": "ربح ✅", "loss": "خسارة ❌", "timeout": "انتهى الوقت ⏱"}
 
@@ -66,7 +66,7 @@ def _opens(d: dict) -> list:
 def leg_msgs(seen) -> tuple:
     """إشعار لكل هدف مرحلي تحقق بصفقة بعدها مفتوحة."""
     msgs, keys = [], []
-    for name in ("asia", "score", "breakout"):
+    for name in ("asia", "score", "breakout", "aws"):
         for op in _opens(_log(name)):
             for lg in (op.get("legs") or []):
                 k = "leg|%s|%s|%s" % (name, op.get("t"), lg.get("n"))
@@ -95,7 +95,7 @@ def _how(tr: dict) -> str:
 def keys_now() -> list:
     """كل مفاتيح الصفقات المغلقة الموجودة الآن - للتهيئة الأولى."""
     out = []
-    for name in ("asia", "score", "breakout"):
+    for name in ("asia", "score", "breakout", "aws"):
         for tr in (_log(name).get("trades") or []):
             out.append("close|%s|%s" % (name, tr.get("t")))
     return out
@@ -104,7 +104,7 @@ def keys_now() -> list:
 def close_msgs(seen) -> tuple:
     """رسائل الصفقات المغلقة الي ما انرسلت بعد، مع مفاتيحها."""
     msgs, keys = leg_msgs(seen)
-    for name in ("asia", "score", "breakout"):
+    for name in ("asia", "score", "breakout", "aws"):
         for tr in (_log(name).get("trades") or []):
             k = "close|%s|%s" % (name, tr.get("t"))
             if k in seen:

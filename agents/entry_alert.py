@@ -15,7 +15,7 @@ REPORTS = ROOT / "reports"
 STATE = REPORTS / "entry_alert.json"
 BAGHDAD = "Asia/Baghdad"
 
-NAMES = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق"}
+NAMES = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق", "aws": "نظام أوس"}
 SIDE_AR = {"buy": "شراء", "sell": "بيع"}
 
 NEAR_PCT = 0.004
@@ -87,7 +87,9 @@ def _entry_msg(name: str, op: dict, cfg: dict) -> str:
         tp = float(op["tp"])
         rr = round(abs(tp - entry) / d, 2) if d else 0.0
         head.append(f"الهدف: {tp}   (R:R = {rr})")
-    if name == "breakout":
+    if op.get("why"):
+        head.insert(2, "السبب: " + str(op["why"]))
+    if name in ("breakout", "aws"):
         head.append("🔍 نظام قيد المراجعة — اختباره التاريخي سلبي حتى الآن.")
     return "\n".join(head + ["", "ديمو فقط — النظام تحت القياس."])
 
@@ -157,7 +159,7 @@ def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) 
     seen = set(sent)
     msgs: list = []
     entries: list = []
-    for name in ("asia", "score", "breakout"):
+    for name in ("asia", "score", "breakout", "aws"):
         for op in _opens(_log(name)):
             key = f"entry|{name}|{op.get('t')}"
             if key in seen or not all(k in op for k in ("entry", "sl", "tp")):
@@ -181,6 +183,15 @@ def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) 
             seen.add(_k)
             sent.append(_k)
         msgs.extend(_cm)
+    except Exception:
+        pass
+    try:
+        from agents.aws_log import break_msgs
+        _bm, _bk = break_msgs(seen, now)
+        for _k in _bk:
+            seen.add(_k)
+            sent.append(_k)
+        msgs.extend(_bm)
     except Exception:
         pass
     near = int(st.get("near", 0))

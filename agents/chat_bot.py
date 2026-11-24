@@ -34,8 +34,8 @@ UNKNOWN = REPORTS / "unknown_users.json"
 STATUS_USAGE = REPORTS / "status_usage.json"
 STATUS_LOCK = threading.Lock()
 
-KB = json.loads('{"keyboard": [[{"text": "\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646"}], [{"text": "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627"}, {"text": "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a"}, {"text": "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642"}], [{"text": "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c"}, {"text": "\\u0633\\u064a\\u0627\\u0642 \\u0627\\u0644\\u0633\\u0648\\u0642"}]], "resize_keyboard": true, "is_persistent": true}')
-BTN = json.loads('{"\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646": "/status", "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627": "/asia", "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a": "/score", "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642": "/breakout", "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c": "/stats", "\\u0633\\u064a\\u0627\\u0642 \\u0627\\u0644\\u0633\\u0648\\u0642": "/context"}')
+KB = json.loads('{"keyboard": [[{"text": "\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646"}], [{"text": "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627"}, {"text": "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a"}], [{"text": "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642"}, {"text": "\\u0646\\u0638\\u0627\\u0645 \\u0623\\u0648\\u0633"}], [{"text": "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c"}, {"text": "\\u0633\\u064a\\u0627\\u0642 \\u0627\\u0644\\u0633\\u0648\\u0642"}]], "resize_keyboard": true, "is_persistent": true}')
+BTN = json.loads('{"\\u062a\\u062d\\u0644\\u064a\\u0644 \\u0627\\u0644\\u0622\\u0646": "/status", "\\u0646\\u0637\\u0627\\u0642 \\u0622\\u0633\\u064a\\u0627": "/asia", "\\u0627\\u0644\\u0645\\u0624\\u0634\\u0631\\u0627\\u062a": "/score", "\\u0627\\u0644\\u0627\\u062e\\u062a\\u0631\\u0627\\u0642": "/breakout", "\\u0627\\u0644\\u0646\\u062a\\u0627\\u0626\\u062c": "/stats", "\\u0633\\u064a\\u0627\\u0642 \\u0627\\u0644\\u0633\\u0648\\u0642": "/context", "\\u0646\\u0638\\u0627\\u0645 \\u0623\\u0648\\u0633": "/aws"}')
 
 HELP = """بوت تحليل الذهب (XAUUSD)
 
@@ -52,6 +52,7 @@ HELP = """بوت تحليل الذهب (XAUUSD)
 /asia — نظام نطاق آسيا
 /score — نظام المؤشرات (شراء 65 فأكثر، بيع 35 فأقل)
 /breakout — نظام اختراق 55 شمعة
+/aws — نظام أوس: كسر قوي لمستوى ثم إعادة اختبار
 /stats — نتائج التوصيات (آخر 7 أيام)
 /context — سياق السوق من Claude مع بحث بالأخبار (يحتاج حوالي 40 ثانية)
 /help — هذه الرسالة
@@ -288,6 +289,9 @@ class ChatBot:
             self.reply(cid, _t()[:3900])
         elif cmd == "/breakout":
             from agents.breakout_log import summary_text as _t
+            self.reply(cid, _t()[:3900])
+        elif cmd == "/aws":
+            from agents.aws_log import summary_text as _t
             self.reply(cid, _t()[:3900])
         elif cmd == "/context":
             from agents.market_context import context_text
