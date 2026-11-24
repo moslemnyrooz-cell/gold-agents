@@ -14,8 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "reports"
-NAMES = ("asia", "score", "breakout", "aws")
-NAMES_AR = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق", "aws": "نظام أوس"}
+NAMES = ("asia", "score", "breakout", "aws", "nyr")
+NAMES_AR = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق", "aws": "نظام أوس", "nyr": "نظام نطاق نيويورك"}
 
 
 def _opens(d) -> list:

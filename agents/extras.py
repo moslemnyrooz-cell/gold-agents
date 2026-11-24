@@ -358,7 +358,7 @@ def weekly_research(cfg: dict, now: pd.Timestamp, force: bool = False) -> str:
 # ------------------------------------------------------------------ نقطة الربط مع run.py
 SKIP = {"ictlog", "patterns", "mine"}
 
-FAST = ("score", "breakout", "asia", "aws", "alerts")
+FAST = ("score", "breakout", "asia", "aws", "nyr", "alerts")
 TIMING = {}
 
 
@@ -376,7 +376,7 @@ def fast_run(cfg: dict, data: dict) -> None:
     import pandas as pd
     now = pd.Timestamp.now(tz="Asia/Baghdad")
     mods = {"score": "agents.score_log", "breakout": "agents.breakout_log",
-            "asia": "agents.asia_log", "aws": "agents.aws_log"}
+            "asia": "agents.asia_log", "aws": "agents.aws_log", "nyr": "agents.nyr_log"}
     for name in FAST:
         try:
             if name == "alerts":
@@ -416,6 +416,8 @@ def after_run(cfg: dict, out: dict, now: pd.Timestamp) -> list[str]:
                      ("asia", lambda: __import__("agents.asia_log", fromlist=["update"]).update(
                          out.get("data") or {}, now)),
                      ("aws", lambda: __import__("agents.aws_log", fromlist=["update"]).update(
+                         out.get("data") or {}, now)),
+                     ("nyr", lambda: __import__("agents.nyr_log", fromlist=["update"]).update(
                          out.get("data") or {}, now)),
                      ("alerts", lambda: __import__("agents.entry_alert", fromlist=["check"]).check(
                          cfg, out.get("data") or {}, now)),

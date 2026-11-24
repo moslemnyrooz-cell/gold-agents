@@ -15,7 +15,7 @@ REPORTS = ROOT / "reports"
 STATE = REPORTS / "entry_alert.json"
 BAGHDAD = "Asia/Baghdad"
 
-NAMES = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق", "aws": "نظام أوس"}
+NAMES = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق", "aws": "نظام أوس", "nyr": "نظام نطاق نيويورك"}
 SIDE_AR = {"buy": "شراء", "sell": "بيع"}
 
 NEAR_PCT = 0.004
@@ -91,6 +91,8 @@ def _entry_msg(name: str, op: dict, cfg: dict) -> str:
         head.insert(2, "السبب: " + str(op["why"]))
     if name in ("breakout", "aws"):
         head.append("🔍 نظام قيد المراجعة — اختباره التاريخي سلبي حتى الآن.")
+    elif name == "nyr":
+        head.append("🔍 نظام تحت القياس — اختباره التاريخي موجب، لكنه يتحرك مع نظام نطاق آسيا؛ إذا دخلت الاثنين خلّيهما صفقة واحدة.")
     return "\n".join(head + ["", "ديمو فقط — النظام تحت القياس."])
 
 
@@ -159,7 +161,7 @@ def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) 
     seen = set(sent)
     msgs: list = []
     entries: list = []
-    for name in ("asia", "score", "breakout", "aws"):
+    for name in ("asia", "score", "breakout", "aws", "nyr"):
         for op in _opens(_log(name)):
             key = f"entry|{name}|{op.get('t')}"
             if key in seen or not all(k in op for k in ("entry", "sl", "tp")):
