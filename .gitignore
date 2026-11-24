@@ -6,3 +6,4 @@ __pycache__/
 anthropic_key.txt
 config.yaml.bak*
 *.tgz
+discord_webhook.txt
