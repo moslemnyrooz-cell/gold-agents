@@ -366,6 +366,12 @@ class Orchestrator:
         cfg = self.cfg
         log = []
         data = self.data_agent.run(cfg)
+        if trigger == "schedule":
+            try:
+                from agents.extras import fast_run
+                fast_run(cfg, data)
+            except Exception as ex:
+                print(f"fast path error: {type(ex).__name__}: {ex}", flush=True)
         log.append(f"{self.data_agent.name}: {len(data['entry'])} شمعة {cfg['timeframes']['entry']}، سبريد {data['spread']}")
         now = pd.Timestamp.now(tz=BAGHDAD) if cfg["data"]["source"] != "csv" else data["entry"].index[-1]
         news_out = self.news_agent.run(cfg, now)

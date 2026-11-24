@@ -358,10 +358,45 @@ def weekly_research(cfg: dict, now: pd.Timestamp, force: bool = False) -> str:
 # ------------------------------------------------------------------ نقطة الربط مع run.py
 SKIP = {"ictlog", "patterns", "mine"}
 
+FAST = ("score", "breakout", "asia", "aws", "alerts")
+TIMING = {}
+
+
+def _first(hooks):
+    """System logs and their alerts go first: nothing slow sits between a signal and its message."""
+    return sorted(hooks, key=lambda h: (h[0] not in FAST, FAST.index(h[0]) if h[0] in FAST else 0))
+
+
+def fast_run(cfg: dict, data: dict) -> None:
+    """Score, breakout, Asia, Aws and their alerts, straight after the candles arrive.
+
+    Called from run_once before the news and strategy agents, which take ten seconds or more.
+    after_run skips these hooks for the cycle once this has run."""
+    import time
+    import pandas as pd
+    now = pd.Timestamp.now(tz="Asia/Baghdad")
+    mods = {"score": "agents.score_log", "breakout": "agents.breakout_log",
+            "asia": "agents.asia_log", "aws": "agents.aws_log"}
+    for name in FAST:
+        try:
+            if name == "alerts":
+                r = __import__("agents.entry_alert", fromlist=["check"]).check(cfg, data or {}, now)
+            else:
+                r = __import__(mods[name], fromlist=["update"]).update(data or {}, now)
+            if "sent" in str(r):
+                print(f"[{now:%H:%M}] {name}: {r}", flush=True)
+        except Exception as ex:
+            print(f"[{now:%H:%M}] {name} error: {type(ex).__name__}: {ex}", flush=True)
+    TIMING["alerts"] = time.time()
+    TIMING["fast_done"] = True
+
+
 def after_run(cfg: dict, out: dict, now: pd.Timestamp) -> list[str]:
     """تُستدعى بعد كل تحليل (السوق مفتوح). كل جزء مستقل: خطأ واحد لا يوقف الباقي."""
     log = []
-    for name, fn in (("journal", lambda: f"{journal_update(out)} setups"),
+    TIMING["start"] = __import__("time").time()
+    TIMING["skip_fast"] = TIMING.pop("fast_done", False)
+    for name, fn in _first((("journal", lambda: f"{journal_update(out)} setups"),
                      ("sessions", lambda: __import__("agents.session_watch", fromlist=["run"]).run(
                          cfg, (out.get("data") or {}).get("entry"), now)),
                      ("breaker", lambda: __import__("agents.breaker", fromlist=["run"]).run(
@@ -391,11 +426,13 @@ def after_run(cfg: dict, out: dict, now: pd.Timestamp) -> list[str]:
                          cfg, (out.get("data") or {}).get("entry"), now)),
                      ("news", lambda: news_watch(cfg, now, (out.get("news") or {}).get("headlines"))),
                      ("evening", lambda: evening_report(cfg, now, (out.get("data") or {}).get("entry"))),
-                     ("dashboard", lambda: str(__import__("agents.dashboard", fromlist=["build"]).build(cfg)))):
-        if name in SKIP:
+                     ("dashboard", lambda: str(__import__("agents.dashboard", fromlist=["build"]).build(cfg))))):
+        if name in SKIP or (TIMING.get('skip_fast') and name in FAST):
             continue
         try:
             log.append(f"{name}: {fn()}")
+            if name == "alerts":
+                TIMING["alerts"] = __import__("time").time()
         except Exception as ex:
             log.append(f"{name} error: {type(ex).__name__}: {ex}")
     return log
@@ -409,7 +446,7 @@ def when_closed(cfg: dict, now: pd.Timestamp) -> list[str]:
                      ("zones", lambda c, n: __import__("agents.zone_study", fromlist=["weekly"]).weekly(c, n)),
                      ("stats", lambda c, n: __import__("agents.outcomes", fromlist=["weekly"]).weekly(c, n)),
                      ("dashboard", lambda c, n: str(__import__("agents.dashboard", fromlist=["build"]).build(c)))):
-        if name in SKIP:
+        if name in SKIP or (TIMING.get('skip_fast') and name in FAST):
             continue
         try:
             out.append(f"{name}: {fn(cfg, now)}")

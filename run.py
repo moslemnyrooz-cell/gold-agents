@@ -69,7 +69,7 @@ def loop(orch: Orchestrator, cfg: dict):
         print(f"live watch error: {type(ex).__name__}: {ex}", flush=True)
     while True:
         now = pd.Timestamp.now(tz=BAGHDAD)
-        nxt = (now.floor(f"{every}min") + pd.Timedelta(minutes=every) + pd.Timedelta(seconds=20))
+        nxt = (now.floor(f"{every}min") + pd.Timedelta(minutes=every) + pd.Timedelta(seconds=DELAY))
         time.sleep(max(1, (nxt - now).total_seconds()))  # ننتظر 20 ثانية بعد الإغلاق حتى تكتمل البيانات
         if is_market_closed(pd.Timestamp.now(tz=BAGHDAD)):
             try:  # المدرب الأسبوعي يشتغل والسوق مسكّر (السبت)
@@ -102,9 +102,22 @@ def loop(orch: Orchestrator, cfg: dict):
             # بالإنجليزي لأن نافذة ويندوز تعرض العربي مقلوبًا — التقرير العربي الكامل يصل تيليجرام
             print(f"[{pd.Timestamp.now(tz=BAGHDAD):%H:%M}] OK  price {r['context']['price']}  "
                   f"zones {len(r['watch_zones'])}  live setups {len(r['live_setups'])}  "
-                  f"telegram {'sent' if out['telegram'] else 'no change'}", flush=True)
+                  f"telegram {'sent' if out['telegram'] else 'no change'}" + _lag(nxt), flush=True)
         except Exception as ex:  # خطأ إنترنت مؤقت لا يوقف النظام
             print(f"[{pd.Timestamp.now(tz=BAGHDAD):%H:%M}] ERROR {type(ex).__name__}: {ex}", flush=True)
+
+
+DELAY = 3           # seconds after the candle closes before a cycle starts
+
+
+def _lag(nxt) -> str:
+    """How long after the candle close the alerts went out, and how much of it was analysis."""
+    try:
+        from agents.extras import TIMING
+        start = nxt.timestamp()
+        return "  alerts +%.0fs (analysis %.0fs)" % (TIMING["alerts"] - start + DELAY, TIMING["start"] - start)
+    except Exception:
+        return ""
 
 
 def main():
