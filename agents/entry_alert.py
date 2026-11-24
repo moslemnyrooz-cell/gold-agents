@@ -18,10 +18,10 @@ BAGHDAD = "Asia/Baghdad"
 NAMES = {"asia": "نطاق آسيا", "score": "المؤشرات", "breakout": "الاختراق"}
 SIDE_AR = {"buy": "شراء", "sell": "بيع"}
 
-NEAR_PCT = 0.0015
-SCORE_NEAR = 6.0
+NEAR_PCT = 0.004
+SCORE_NEAR = 9.0
 BUY_TH, SELL_TH = 65.0, 35.0
-MAX_NEAR_PER_DAY = 6
+MAX_NEAR_PER_DAY = 8
 KEEP = 400
 
 
@@ -116,7 +116,7 @@ def _near(price: float | None) -> list:
                 out.append(("breakout", side, round(lvl, 2), price, "price"))
     a = _log("asia")
     pl = a.get("plan") or {}
-    if price and not _opens(a) and pl.get("status") == "no_break":
+    if price and not _opens(a) and pl.get("status") == "wait":
         try:
             lvl = float(pl.get("level"))
         except (TypeError, ValueError):
@@ -176,7 +176,7 @@ def check(cfg: dict, data: dict | None = None, now: pd.Timestamp | None = None) 
     near = int(st.get("near", 0))
     if near < MAX_NEAR_PER_DAY:
         for name, side, lvl, px, unit in _near(_price(data)):
-            key = f"near|{name}|{day}|{side}|{lvl}"
+            key = f"near|{name}|{day}|{side}"
             if key in seen:
                 continue
             seen.add(key)
